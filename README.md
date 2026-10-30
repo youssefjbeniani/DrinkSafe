@@ -1,4 +1,4 @@
-# DrinkSafe 💧
+# DrinkSafe 
 
 DrinkSafe is a real-time drinking-water quality monitoring dashboard for TDS,
 water temperature, and water-quality score readings from an ESP32 sensor or a
