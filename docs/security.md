@@ -5,7 +5,11 @@
 - Enforce HTTPS for the frontend, API, database connection, and future ESP32
   ingestion endpoint.
 - Redirect HTTP to HTTPS at the hosting platform.
-- Set `DB_SSL=true` for managed PostgreSQL when required by the provider.
+- Set `DB_SSL=true` for managed PostgreSQL and remove SSL options from
+  `DATABASE_URL`. This prevents connection parameters from overriding certificate checks.
+  If the provider uses its own certificate authority, set `NODE_EXTRA_CA_CERTS`
+  to the absolute path of its trusted CA bundle before starting Node.js.
+  Verify connectivity in staging before deploying this change.
 - Do not send ThingSpeak keys or device tokens in query strings.
 - Use TLS certificate management provided by the hosting platform.
 

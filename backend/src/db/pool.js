@@ -3,10 +3,21 @@ import { env } from '../config/env.js';
 
 const { Pool } = pg;
 
+// node-postgres lets connection string parameters override the ssl object.
+if (env.databaseSsl && env.databaseUrl) {
+  const url = new URL(env.databaseUrl);
+  for (const key of url.searchParams.keys()) {
+    if (/^(ssl|sslmode|sslcert|sslkey|sslrootcert)$/i.test(key)) {
+      throw new Error('Remove SSL options from DATABASE_URL when DB_SSL=true.');
+    }
+  }
+}
+
+const ssl = env.databaseSsl ? { rejectUnauthorized: true } : undefined;
 const poolConfig = env.databaseUrl
   ? {
       connectionString: env.databaseUrl,
-      ssl: env.databaseSsl ? { rejectUnauthorized: false } : undefined
+      ssl
     }
   : {
       host: env.databaseHost,
@@ -14,7 +25,7 @@ const poolConfig = env.databaseUrl
       database: env.databaseName,
       user: env.databaseUser,
       password: env.databasePassword,
-      ssl: env.databaseSsl ? { rejectUnauthorized: false } : undefined
+      ssl
     };
 
 export const pool = new Pool(poolConfig);
