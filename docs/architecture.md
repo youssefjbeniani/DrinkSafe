@@ -8,7 +8,7 @@ The implemented sensor path is:
 ESP32 or Wokwi
     -> ThingSpeak channel
     -> Node.js/Express API
-    -> PostgreSQL (optional persistence)
+    -> PostgreSQL (accounts and devices, optional reading history)
     -> React/Vite dashboard
 ```
 
@@ -21,8 +21,8 @@ the existing fields to ThingSpeak:
 | `field2` | Water temperature | °C |
 | `field3` | Water-quality score | /100 |
 
-The Node service reads ThingSpeak using the server-side `TS_CHANNEL_ID` and
-`TS_READ_KEY` environment variables. The read key is never placed in the
+The Node service uses the selected device’s channel ID and a server-side
+`TS_READ_KEY`. The configured channel ID is a fallback. The read key is never placed in the
 frontend or firmware.
 
 The dashboard calls the authenticated Node API:

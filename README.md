@@ -1,320 +1,51 @@
-# DrinkSafe 
+# DrinkSafe
 
-DrinkSafe is a real-time drinking-water quality monitoring dashboard for TDS,
-water temperature, and water-quality score readings from an ESP32 sensor or a
-Wokwi simulation.
+An ESP32 sends three measurements to ThingSpeak. This dashboard plots total dissolved solids (ppm), water temperature (°C) and a water-quality score out of 100. You can switch between one, six and 24 hours of readings or review threshold alerts. The labels describe the sensor readings. They cannot certify that water is safe to drink.
 
-The current application uses a React dashboard and a Node.js API. ThingSpeak
-is the sensor-data gateway, while PostgreSQL can optionally persist readings
-for history and CSV export.
+This is my fork of [EdemAb6/DrinkSafe](https://github.com/EdemAb6/DrinkSafe), a university final-year project from 2026. [View the dashboard](https://drink-safe.vercel.app) or open the [Wokwi circuit](https://wokwi.com/projects/461760647843685377).
 
-## Current data flow
+## What runs where
 
-```text
-ESP32 or Wokwi
-    → ThingSpeak
-    → Node.js/Express API
-    → optional PostgreSQL persistence
-    → React/Vite dashboard
-```
+- React, Vite and Chart.js display readings and charts. The browser talks to Express.
+- Express checks the session cookie and device ownership, then reads ThingSpeak fields 1, 2 and 3 in the order above.
+- PostgreSQL stores accounts and devices. Saving readings is optional. Enable it for CSV export and persistent history.
 
-The ESP32 currently publishes these ThingSpeak fields:
+## Local setup
 
-| Field | Meaning | Unit |
-|-------|---------|------|
-| `field1` | TDS | ppm |
-| `field2` | Water temperature | °C |
-| `field3` | Water-quality score | /100 |
-
-The ThingSpeak read key is kept on the backend and is never exposed to the
-frontend.
-
-## Features
-
-- React 19 dashboard built with Vite and Tailwind CSS.
-- Live TDS, temperature, and water-quality score cards.
-- Automatic classification of readings as safe, warning, or unsafe.
-- Historical charts for `1h`, `6h`, and `24h` ranges.
-- Automatic alerts for threshold violations.
-- User registration, login, logout, and session restoration.
-- Password hashing with bcrypt and JWTs stored in `httpOnly` cookies.
-- User-owned ThingSpeak device setup.
-- Server-side authorization checks for device data.
-- Optional PostgreSQL persistence with duplicate-safe ThingSpeak upserts.
-- CSV export for persisted readings with optional date filters.
-- Retry and stale-reading states when the sensor service is unavailable.
-
-## Project structure
-
-```text
-DrinkSafe/
-├── backend/
-│   ├── migrations/
-│   │   ├── 001_initial.sql
-│   │   └── 002_auth_device_ownership.sql
-│   ├── src/
-│   │   ├── config/             # Environment configuration
-│   │   ├── db/                 # PostgreSQL connection pool
-│   │   ├── middleware/         # Authentication and device authorization
-│   │   ├── repositories/       # Database access
-│   │   ├── routes/             # Express API routes
-│   │   ├── services/           # Auth, ThingSpeak, classification, CSV
-│   │   ├── app.js
-│   │   └── server.js
-│   └── package.json
-├── frontend/
-│   ├── src/
-│   │   ├── components/         # Dashboard and authentication UI
-│   │   ├── hooks/              # Dashboard data loading
-│   │   ├── services/           # API client
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── index.html
-│   └── package.json
-├── docs/
-│   ├── architecture.md
-│   ├── deployment.md
-│   └── security.md
-└── README.md
-```
-
-## Requirements
-
-- Node.js 20 or newer
-- npm
-- ThingSpeak channel credentials
-- PostgreSQL only if persistence or CSV export is required
-
-## Local development
-
-### 1. Install dependencies
-
-From the repository root, install dependencies for both applications:
+Use Node.js 22.12+ or 24, npm, PostgreSQL with `psql`, and a development ThingSpeak channel. Run these commands in PowerShell from the repository root.
 
 ```powershell
 cd backend
-npm install
-
-cd ..\frontend
-npm install
-```
-
-### 2. Configure the backend
-
-Create `backend/.env` and set the values required for the features you want to
-use:
-
-```env
-NODE_ENV=development
-PORT=3000
-CORS_ORIGIN=http://localhost:5173
-
-TS_CHANNEL_ID=your_thingspeak_channel_id
-TS_READ_KEY=your_thingspeak_read_key
-TS_TIMEOUT_MS=5000
-
-JWT_SECRET=replace_with_at_least_32_random_characters
-AUTH_COOKIE_NAME=drinksafe_token
-AUTH_COOKIE_MAX_AGE_MS=86400000
-```
-
-Never commit `.env` files or put ThingSpeak keys, database credentials, JWT
-secrets, or device tokens in frontend code.
-
-### 3. Start the backend
-
-```powershell
-cd backend
-npm run dev
-```
-
-The API runs at `http://localhost:3000`. Verify it with:
-
-```text
-http://localhost:3000/health
-```
-
-The response should contain `"status":"ok"`.
-
-### 4. Start the frontend
-
-In a second terminal:
-
-```powershell
-cd frontend
-npm run dev
-```
-
-Open `http://localhost:5173`. During local development, Vite proxies `/api`
-requests to `http://localhost:3000`.
-
-The frontend can also be configured with:
-
-```env
-VITE_API_BASE_URL=/api
-VITE_API_TIMEOUT_MS=8000
-```
-
-These variables contain public API configuration only.
-
-## Authentication and devices
-
-Create an account in the dashboard or use the API:
-
-```text
-POST /api/auth/register
-POST /api/auth/login
-POST /api/auth/logout
-GET  /api/auth/me
-```
-
-After signing in, create a device with its ThingSpeak channel ID:
-
-```text
-GET  /api/devices
-POST /api/devices
-```
-
-Example request body:
-
-```json
-{
-  "name": "Main water sensor",
-  "thingspeak_channel_id": "3345213"
-}
-```
-
-Reading, alert, and export requests require authentication. The backend
-confirms that the requested device belongs to the signed-in user before
-returning data.
-
-## API routes
-
-All routes below are served by the Node.js backend. Routes other than
-`/health` require authentication and an authorized device where applicable.
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/health` | Backend health check |
-| POST | `/api/auth/register` | Create an account |
-| POST | `/api/auth/login` | Sign in |
-| POST | `/api/auth/logout` | Clear the session cookie |
-| GET | `/api/auth/me` | Return the current user |
-| GET | `/api/devices` | List the user's devices |
-| POST | `/api/devices` | Create a ThingSpeak-backed device |
-| GET | `/api/latest` | Latest reading |
-| GET | `/api/history?range=1h\|6h\|24h` | Historical readings |
-| GET | `/api/alerts` | Recent threshold alerts |
-| GET | `/api/readings/export.csv` | Export persisted readings as CSV |
-
-The legacy `.php` paths `/api/latest.php`, `/api/history.php`, and
-`/api/alerts.php` remain available as compatibility aliases for older clients.
-They are handled by the Node.js API; the application no longer requires PHP or
-XAMPP.
-
-## PostgreSQL persistence
-
-Persistence is disabled unless `PERSIST_READINGS=true`. Without persistence,
-the dashboard can still read the current ThingSpeak feed and display live
-history returned by ThingSpeak.
-
-Apply both migrations in order:
-
-```powershell
-cd backend
-psql "$env:DATABASE_URL" -f migrations/001_initial.sql
-psql "$env:DATABASE_URL" -f migrations/002_auth_device_ownership.sql
-```
-
-Then configure either `DATABASE_URL` or all required `DB_*` variables:
-
-```env
-PERSIST_READINGS=true
-DATABASE_URL=postgresql://user:password@localhost:5432/drinksafe
-DB_SSL=false
-```
-
-When using the legacy global persistence configuration without a selected
-device, set `PERSISTENCE_DEVICE_ID` to an existing device UUID. Normal
-authenticated dashboard requests persist against the authorized device
-automatically.
-
-When persistence is enabled, ThingSpeak readings are upserted using the
-device ID and ThingSpeak `entry_id`. Repeated polling therefore does not create
-duplicate rows. CSV export reads from PostgreSQL:
-
-```text
-GET /api/readings/export.csv?deviceId=<owned-device-id>
-GET /api/readings/export.csv?deviceId=<owned-device-id>&from=2026-01-01T00:00:00Z&to=2026-12-31T23:59:59Z
-```
-
-## Alert thresholds
-
-| Metric | Warning | Unsafe |
-|--------|---------|--------|
-| TDS | ≥ 300 ppm | ≥ 500 ppm |
-| Temperature | ≥ 25°C | ≥ 30°C |
-| Water-quality score | ≤ 75 | ≤ 50 |
-
-The thresholds are defined in the backend classification service and are used
-by the latest-reading status fields and alert feed.
-
-## Wokwi simulation
-
-The project can be tested with the existing [Wokwi circuit simulation](https://wokwi.com/projects/461760647843685377):
-
-1. Open the Wokwi project and press **Play**.
-2. Adjust the potentiometer to simulate different TDS levels.
-3. Adjust the DS18B20 sensor to change the temperature.
-4. Confirm that values are published to the
-   [ThingSpeak channel](https://thingspeak.mathworks.com/channels/3345213).
-5. Sign in to the local dashboard and configure a device using the matching
-   channel ID.
-
-## Production deployment
-
-Build the frontend:
-
-```powershell
-cd frontend
 npm ci
-npm run build
+Copy-Item .env.example .env
+cd ../frontend
+npm ci
+Copy-Item .env.example .env.local
+cd ..
 ```
 
-Deploy `frontend/dist` to a static host such as Vercel. Deploy the backend as a
-Node.js service on a platform such as Render or Railway, and use a managed
-PostgreSQL database when persistence is needed.
+In `backend/.env`, set the database connection URL, a randomly generated `JWT_SECRET` of at least 32 characters and the channel ID and read key. Use a dedicated local database. Leave `DB_SSL=false` only for local development. Keep the read key on the server. The frontend example points to Vite's local `/api` proxy.
 
-At minimum, production configuration should include:
+With the database created, apply the migrations. Enter your local database user and database name when prompted. These commands do not load `.env`.
 
-```env
-NODE_ENV=production
-PORT=10000
-CORS_ORIGIN=https://app.example.com
-TS_CHANNEL_ID=your_thingspeak_channel_id
-TS_READ_KEY=your_thingspeak_read_key
-JWT_SECRET=your_long_random_secret
-DATABASE_URL=your_managed_postgresql_url
-DB_SSL=true
-PERSIST_READINGS=true
+```powershell
+$dbUser = Read-Host "PostgreSQL user"
+$dbName = Read-Host "Database name"
+psql -v ON_ERROR_STOP=1 -U $dbUser -d $dbName -f backend/migrations/001_initial.sql
+psql -v ON_ERROR_STOP=1 -U $dbUser -d $dbName -f backend/migrations/002_auth_device_ownership.sql
+npm run dev --prefix backend
 ```
 
-Use HTTPS, set `CORS_ORIGIN` to the exact frontend origin, and store all
-secrets in the hosting provider's secret manager.
+Open [the health endpoint](http://localhost:3000/health). An `ok` response means the API is running. It doesn't check the database or sensor connection.
 
-For detailed guidance, see:
+In a second terminal at the repository root, run `npm run dev --prefix frontend`. Open [localhost:5173](http://localhost:5173), register and add your channel as a device. Use only a test channel you control. Registering a channel ID in the dashboard does not prove control of the external channel.
 
-- [Architecture](docs/architecture.md)
-- [Deployment](docs/deployment.md)
-- [Security](docs/security.md)
+Set `PERSIST_READINGS=true` and restart the backend to store samples. Repeated polls use the device and ThingSpeak entry ID to avoid duplicates. The CSV endpoint is `/api/readings/export.csv`.
 
-## Project links
+## Checks
 
-| Platform | Link |
-|----------|------|
-| Wokwi circuit simulation | [Open on Wokwi](https://wokwi.com/projects/461760647843685377) |
-| ThingSpeak live data | [Open on ThingSpeak](https://thingspeak.mathworks.com/channels/3345213) |
+Run `node --test` from `backend` to check the public health route, session requirements, sensor requests and threshold boundaries offline. Run `npm run build` from `frontend` to generate `dist/`.
 
----
+## Further reading
 
-*DrinkSafe — University Final Year Project 2026*
+[Architecture](docs/architecture.md) · [Deployment](docs/deployment.md) · [Security](docs/security.md) · [Alert thresholds](backend/src/services/classification.service.js)
