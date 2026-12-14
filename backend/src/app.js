@@ -35,7 +35,7 @@ app.use((_request, response) => {
 });
 
 app.use((error, _request, response, _next) => {
-  console.error(error);
+  console.error('Request failed', { method: _request.method, status: error.statusCode ?? 500 });
 
   response.status(error.statusCode ?? 500).json({
     status: 'error',

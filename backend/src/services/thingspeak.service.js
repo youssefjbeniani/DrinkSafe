@@ -34,10 +34,14 @@ async function fetchThingSpeak(path, channelId) {
   try {
     response = await fetch(
       `https://api.thingspeak.com/channels/${encodeURIComponent(channelId)}${path}`,
-      { signal: AbortSignal.timeout(env.thingspeakTimeoutMs) }
+      {
+        headers: { THINGSPEAKAPIKEY: env.thingspeakReadKey },
+        redirect: 'error',
+        signal: AbortSignal.timeout(env.thingspeakTimeoutMs)
+      }
     );
-  } catch (error) {
-    throw new ThingSpeakError(`ThingSpeak request failed: ${error.message}`);
+  } catch {
+    throw new ThingSpeakError('ThingSpeak request failed.');
   }
 
   if (!response.ok) {
@@ -48,8 +52,8 @@ async function fetchThingSpeak(path, channelId) {
 
   try {
     return await response.json();
-  } catch (error) {
-    throw new ThingSpeakError(`ThingSpeak returned invalid JSON: ${error.message}`);
+  } catch {
+    throw new ThingSpeakError('ThingSpeak returned invalid JSON.');
   }
 }
 
@@ -66,7 +70,7 @@ function toReading(feed) {
 export async function getLatestReading(device) {
   const channelId = device?.thingspeak_channel_id ?? env.thingspeakChannelId;
   const data = await fetchThingSpeak(
-    `/feeds/last.json?api_key=${encodeURIComponent(env.thingspeakReadKey)}`,
+    '/feeds/last.json',
     channelId
   );
 
@@ -89,7 +93,7 @@ export async function getHistory(range, device) {
   const channelId = device?.thingspeak_channel_id ?? env.thingspeakChannelId;
   const minutes = rangeMinutes[range] ?? rangeMinutes['1h'];
   const data = await fetchThingSpeak(
-    `/feeds.json?api_key=${encodeURIComponent(env.thingspeakReadKey)}&minutes=${minutes}`,
+    `/feeds.json?minutes=${minutes}`,
     channelId
   );
 

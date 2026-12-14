@@ -20,5 +20,5 @@ const poolConfig = env.databaseUrl
 export const pool = new Pool(poolConfig);
 
 pool.on('error', (error) => {
-  console.error('Unexpected PostgreSQL pool error.', error);
+  console.error('Unexpected PostgreSQL pool error.', error.code);
 });
